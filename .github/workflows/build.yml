@@ -25,13 +25,24 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.0'
+          gradle-version: '8.7'
+
+      - name: Check Source Files
+        run: |
+          test -f "ứng dụng/MainActivity.java"
+          test -f "ứng dụng/build.gradle"
+          test -f "ứng dụng/AndroidManifest.xml"
+
+          echo "Da tim thay cac file nguon."
+
+          grep -n "AndroidScannerBridge" "ứng dụng/MainActivity.java"
+          grep -n "addJavascriptInterface" "ứng dụng/MainActivity.java"
+          grep -n "GmsBarcodeScanning" "ứng dụng/MainActivity.java"
 
       - name: Create Android Project
         run: |
           mkdir -p android/app/src/main/java/vn/qlnshsd/app
           mkdir -p android/app/src/main/res/drawable
-          mkdir -p android/app/src/main/res/mipmap-anydpi-v26
           mkdir -p android/app/src/main/res/values
 
           cat > android/settings.gradle <<'EOF'
@@ -57,7 +68,7 @@ jobs:
 
           cat > android/build.gradle <<'EOF'
           plugins {
-              id 'com.android.application' version '8.1.4' apply false
+              id 'com.android.application' version '8.6.1' apply false
           }
           EOF
 
@@ -68,14 +79,14 @@ jobs:
 
           android {
               namespace 'vn.qlnshsd.app'
-              compileSdk 34
+              compileSdk 35
 
               defaultConfig {
                   applicationId 'vn.qlnshsd.app'
                   minSdk 23
-                  targetSdk 28
-                  versionCode 3
-                  versionName '1.2'
+                  targetSdk 35
+                  versionCode 2
+                  versionName '1.1'
               }
 
               compileOptions {
@@ -83,6 +94,47 @@ jobs:
                   targetCompatibility JavaVersion.VERSION_17
               }
           }
+
+          dependencies {
+              implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+          }
+          EOF
+
+          cat > android/app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+
+              <uses-feature
+                  android:name="android.hardware.camera"
+                  android:required="false" />
+
+              <application
+                  android:allowBackup="false"
+                  android:label="QL NSX-HSD"
+                  android:icon="@drawable/ic_launcher_box"
+                  android:usesCleartextTraffic="false"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+                  <meta-data
+                      android:name="com.google.mlkit.vision.DEPENDENCIES"
+                      android:value="barcode" />
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden"
+                      android:windowSoftInputMode="adjustResize">
+
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+
+                  </activity>
+              </application>
+          </manifest>
           EOF
 
           cat > android/app/src/main/res/drawable/ic_launcher_box.xml <<'EOF'
@@ -107,51 +159,7 @@ jobs:
               <path
                   android:fillColor="#A96C39"
                   android:pathData="M54,55 L91,35 L91,68 L54,88 Z" />
-
-              <path
-                  android:fillColor="#F4D4A0"
-                  android:pathData="M39,25 L48,21 L80,38 L71,43 Z" />
-
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M8,29 L32,29 L32,48 L8,48 Z" />
-
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M75,59 L100,59 L100,79 L75,79 Z" />
-
-              <path
-                  android:fillColor="#176B43"
-                  android:pathData="M12,33 L28,33 L28,44 L12,44 Z" />
-
-              <path
-                  android:fillColor="#176B43"
-                  android:pathData="M79,63 L96,63 L96,75 L79,75 Z" />
-
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M13,25 L17,25 L17,31 L13,31 Z" />
-
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M24,25 L28,25 L28,31 L24,31 Z" />
-
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M80,55 L84,55 L84,61 L80,61 Z" />
-
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M91,55 L95,55 L95,61 L91,61 Z" />
-
           </vector>
-          EOF
-
-          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@color/launcher_background" />
-              <foreground android:drawable="@drawable/ic_launcher_box" />
-          </adaptive-icon>
           EOF
 
           cat > android/app/src/main/res/values/colors.xml <<'EOF'
@@ -160,164 +168,19 @@ jobs:
           </resources>
           EOF
 
-          cat > android/app/src/main/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          cp "ứng dụng/MainActivity.java" \
+            android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
 
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.CAMERA" />
+      - name: Verify Camera Connection
+        run: |
+          JAVA_FILE="android/app/src/main/java/vn/qlnshsd/app/MainActivity.java"
 
-              <uses-feature
-                  android:name="android.hardware.camera"
-                  android:required="false" />
+          grep -q "AndroidScannerBridge" "$JAVA_FILE"
+          grep -q "addJavascriptInterface" "$JAVA_FILE"
+          grep -q "startScanner" "$JAVA_FILE"
+          grep -q "GmsBarcodeScanning" "$JAVA_FILE"
 
-              <application
-                  android:allowBackup="false"
-                  android:label="Quản lý NSX-HSD"
-                  android:icon="@drawable/ic_launcher_box"
-                  android:usesCleartextTraffic="true"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
-
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden">
-
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-
-          cat > android/app/src/main/java/vn/qlnshsd/app/MainActivity.java <<'EOF'
-          package vn.qlnshsd.app;
-
-          import android.app.Activity;
-          import android.app.AlertDialog;
-          import android.os.Bundle;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebSettings;
-          import android.webkit.JsResult;
-          import android.webkit.JsPromptResult;
-          import android.webkit.ConsoleMessage;
-
-          public class MainActivity extends Activity {
-
-              private WebView webView;
-
-              private static final String APP_URL =
-                  "https://script.google.com/macros/s/AKfycbxYjSfJ5VItuCfpXS0HTLi2eBFS6Masai5n89qzW49RmHUdX8Gp9bSTKHaBd69F6eDA/exec";
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-
-                  webView = new WebView(this);
-                  setContentView(webView);
-
-                  WebSettings settings = webView.getSettings();
-
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  settings.setDatabaseEnabled(true);
-                  settings.setJavaScriptCanOpenWindowsAutomatically(true);
-                  settings.setSupportMultipleWindows(false);
-                  settings.setLoadsImagesAutomatically(true);
-
-                  webView.setWebViewClient(new WebViewClient());
-
-                  webView.setWebChromeClient(new WebChromeClient() {
-
-                      @Override
-                      public boolean onJsAlert(
-                          WebView view,
-                          String url,
-                          String message,
-                          JsResult result
-                      ) {
-                          new AlertDialog.Builder(MainActivity.this)
-                              .setTitle("Thông báo")
-                              .setMessage(message)
-                              .setPositiveButton(
-                                  "Đồng ý",
-                                  (dialog, which) -> result.confirm()
-                              )
-                              .setOnCancelListener(
-                                  dialog -> result.cancel()
-                              )
-                              .show();
-
-                          return true;
-                      }
-
-                      @Override
-                      public boolean onJsConfirm(
-                          WebView view,
-                          String url,
-                          String message,
-                          JsResult result
-                      ) {
-                          new AlertDialog.Builder(MainActivity.this)
-                              .setTitle("Xác nhận xóa số lô")
-                              .setMessage(message)
-                              .setPositiveButton(
-                                  "Đồng ý",
-                                  (dialog, which) -> result.confirm()
-                              )
-                              .setNegativeButton(
-                                  "Hủy",
-                                  (dialog, which) -> result.cancel()
-                              )
-                              .setOnCancelListener(
-                                  dialog -> result.cancel()
-                              )
-                              .show();
-
-                          return true;
-                      }
-
-                      @Override
-                      public boolean onJsPrompt(
-                          WebView view,
-                          String url,
-                          String message,
-                          String defaultValue,
-                          JsPromptResult result
-                      ) {
-                          result.cancel();
-                          return true;
-                      }
-
-                      @Override
-                      public boolean onConsoleMessage(
-                          ConsoleMessage message
-                      ) {
-                          android.util.Log.d(
-                              "QLNSX_HSD",
-                              message.message()
-                          );
-                          return true;
-                      }
-                  });
-
-                  webView.loadUrl(APP_URL);
-              }
-
-              @Override
-              public void onBackPressed() {
-                  if (webView != null && webView.canGoBack()) {
-                      webView.goBack();
-                  } else {
-                      super.onBackPressed();
-                  }
-              }
-          }
-          EOF
+          echo "CAMERA SOURCE VERIFIED"
 
       - name: Build APK
         run: |
@@ -330,3 +193,4 @@ jobs:
           name: QL-NSX-HSD-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          
