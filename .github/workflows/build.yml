@@ -13,48 +13,75 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Lấy mã nguồn từ GitHub
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      # 2. Cài đặt Java 17
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. Cài đặt Gradle
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
+      # 4. Tự động tìm và kiểm tra MainActivity.java
       - name: Check Source Files
+        shell: bash
         run: |
-          echo "Dang tim MainActivity.java..."
+          echo "===== TIM MAINACTIVITY.JAVA ====="
+
+          find . -type f -name "MainActivity.java" \
+            -not -path "./android/*"
 
           MAIN_FILE=$(find . -type f -name "MainActivity.java" \
             -not -path "./android/*" | head -n 1)
 
           if [ -z "$MAIN_FILE" ]; then
-            echo "KHONG TIM THAY MainActivity.java"
-            echo "Danh sach file Java:"
-            find . -type f -name "*.java"
+            echo "ERROR: KHONG TIM THAY MainActivity.java"
             exit 1
           fi
 
-          echo "Da tim thay: $MAIN_FILE"
+          echo "DA TIM THAY: $MAIN_FILE"
+
+          if ! grep -q "AndroidScannerBridge" "$MAIN_FILE"; then
+            echo "ERROR: THIEU AndroidScannerBridge"
+            exit 1
+          fi
+
+          if ! grep -q "addJavascriptInterface" "$MAIN_FILE"; then
+            echo "ERROR: THIEU addJavascriptInterface"
+            exit 1
+          fi
+
+          if ! grep -q "startScanner" "$MAIN_FILE"; then
+            echo "ERROR: THIEU startScanner"
+            exit 1
+          fi
+
+          if ! grep -q "GmsBarcodeScanning" "$MAIN_FILE"; then
+            echo "ERROR: THIEU GmsBarcodeScanning"
+            exit 1
+          fi
+
           echo "MAIN_ACTIVITY_FILE=$MAIN_FILE" >> "$GITHUB_ENV"
 
-          grep -n "AndroidScannerBridge" "$MAIN_FILE"
-          grep -n "addJavascriptInterface" "$MAIN_FILE"
-          grep -n "startScanner" "$MAIN_FILE"
-          grep -n "GmsBarcodeScanning" "$MAIN_FILE"
+          echo "SOURCE CHECK PASSED"
 
+      # 5. Tạo Android Project
       - name: Create Android Project
+        shell: bash
         run: |
           mkdir -p android/app/src/main/java/vn/qlnshsd/app
           mkdir -p android/app/src/main/res/drawable
           mkdir -p android/app/src/main/res/values
 
+          # Tạo settings.gradle
           cat > android/settings.gradle <<'EOF'
           pluginManagement {
               repositories {
@@ -76,12 +103,14 @@ jobs:
           include ':app'
           EOF
 
+          # Tạo build.gradle cấp dự án
           cat > android/build.gradle <<'EOF'
           plugins {
               id 'com.android.application' version '8.6.1' apply false
           }
           EOF
 
+          # Tạo build.gradle ứng dụng
           cat > android/app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
@@ -110,6 +139,7 @@ jobs:
           }
           EOF
 
+          # Tạo AndroidManifest.xml
           cat > android/app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -147,6 +177,7 @@ jobs:
           </manifest>
           EOF
 
+          # Tạo icon ứng dụng
           cat > android/app/src/main/res/drawable/ic_launcher_box.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp"
@@ -172,18 +203,31 @@ jobs:
           </vector>
           EOF
 
+          # Tạo màu nền
           cat > android/app/src/main/res/values/colors.xml <<'EOF'
           <resources>
               <color name="launcher_background">#176B43</color>
           </resources>
           EOF
 
-          cp "ứng dụng/MainActivity.java" \
+          # Sao chép đúng MainActivity đã tìm được
+          if [ -z "$MAIN_ACTIVITY_FILE" ]; then
+            echo "ERROR: Khong co duong dan MainActivity"
+            exit 1
+          fi
+
+          cp "$MAIN_ACTIVITY_FILE" \
             android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
 
+          echo "DA SAO CHEP MAINACTIVITY THANH CONG"
+
+      # 6. Kiểm tra kết nối camera trong mã Android
       - name: Verify Camera Connection
+        shell: bash
         run: |
           JAVA_FILE="android/app/src/main/java/vn/qlnshsd/app/MainActivity.java"
+
+          test -f "$JAVA_FILE"
 
           grep -q "AndroidScannerBridge" "$JAVA_FILE"
           grep -q "addJavascriptInterface" "$JAVA_FILE"
@@ -192,11 +236,13 @@ jobs:
 
           echo "CAMERA SOURCE VERIFIED"
 
+      # 7. Biên dịch APK
       - name: Build APK
         run: |
           gradle --version
           gradle -p android assembleDebug
 
+      # 8. Kiểm tra và tải APK lên GitHub
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
