@@ -1,4 +1,4 @@
-```java
+
 package vn.qlnshsd.app;
 
 import android.app.Activity;
@@ -11,6 +11,7 @@ import android.util.Log;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
 import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
 import android.webkit.ValueCallback;
@@ -22,17 +23,18 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import com.google.android.gms.code.scanner.GmsBarcodeScanner;
+import com.google.android.gms.code.scanner.GmsBarcodeScanning;
+
 public class MainActivity extends Activity {
 
     private static final String TAG = "QLNSHSD";
     private static final int FILE_CHOOSER_REQUEST = 1001;
 
     private WebView webView;
-
-    // Nhận đường dẫn tệp được chọn từ Android.
     private ValueCallback<Uri[]> filePathCallback;
+    private GmsBarcodeScanner barcodeScanner;
 
-    // Địa chỉ Google Apps Script.
     private static final String WEB_APP_URL =
         "https://script.google.com/macros/s/AKfycbxYjSfJ5VItuCfpXS0HTLi2eBFS6Masai5n89qzW49RmHUdX8Gp9bSTKHaBd69F6eDA/exec";
 
@@ -44,9 +46,11 @@ public class MainActivity extends Activity {
             WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         );
 
-        // Khởi tạo WebView.
         webView = new WebView(this);
         setContentView(webView);
+
+        // Khởi tạo Google Code Scanner.
+        barcodeScanner = GmsBarcodeScanning.getClient(this);
 
         // Cookie.
         CookieManager cookieManager = CookieManager.getInstance();
@@ -71,6 +75,12 @@ public class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setNeedInitialFocus(true);
         settings.setSupportMultipleWindows(true);
+
+        // KẾT NỐI JAVASCRIPT VỚI ANDROID.
+        webView.addJavascriptInterface(
+            new AndroidScannerBridge(),
+            "AndroidScanner"
+        );
 
         // Xử lý tải trang.
         webView.setWebViewClient(new WebViewClient() {
@@ -106,7 +116,7 @@ public class MainActivity extends Activity {
                 view.setFocusable(true);
                 view.setFocusableInTouchMode(true);
 
-                // Kiểm tra JavaScript.
+                // Kiểm tra kết nối JavaScript và AndroidScanner.
                 String debugScript =
                     "(function() {" +
                     " var old = document.getElementById('android-debug-check');" +
@@ -119,6 +129,8 @@ public class MainActivity extends Activity {
                     "padding:8px;font-size:12px;" +
                     "overflow-wrap:anywhere;pointer-events:none;';" +
                     " box.textContent = 'ANDROID WEBVIEW - JS HOAT DONG' +" +
+                    " '\\nAndroidScanner: ' +" +
+                    " (window.AndroidScanner ? 'DA KET NOI' : 'CHUA KET NOI') +" +
                     " '\\nTrang: ' + location.href;" +
                     " document.body.appendChild(box);" +
                     " return 'OK';" +
@@ -178,20 +190,18 @@ public class MainActivity extends Activity {
                 return true;
             }
 
-            // MỞ BỘ CHỌN TỆP CỦA ANDROID.
+            // MỞ BỘ CHỌN TỆP ANDROID.
             @Override
             public boolean onShowFileChooser(
                 WebView webView,
-                ValueCallback<Uri[]> filePathCallback,
+                ValueCallback<Uri[]> callback,
                 FileChooserParams fileChooserParams
             ) {
-
-                // Hủy yêu cầu chọn tệp trước nếu còn tồn tại.
-                if (MainActivity.this.filePathCallback != null) {
-                    MainActivity.this.filePathCallback.onReceiveValue(null);
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
                 }
 
-                MainActivity.this.filePathCallback = filePathCallback;
+                filePathCallback = callback;
 
                 try {
                     Intent intent = fileChooserParams.createIntent();
@@ -204,10 +214,9 @@ public class MainActivity extends Activity {
                     return true;
 
                 } catch (Exception e) {
-
                     Log.e(TAG, "Khong mo duoc bo chon tep", e);
 
-                    MainActivity.this.filePathCallback = null;
+                    filePathCallback = null;
 
                     Toast.makeText(
                         MainActivity.this,
@@ -267,7 +276,6 @@ public class MainActivity extends Activity {
                 return true;
             }
 
-            // Không sử dụng prompt().
             @Override
             public boolean onJsPrompt(
                 WebView view,
@@ -280,7 +288,6 @@ public class MainActivity extends Activity {
                 return true;
             }
 
-            // Xử lý cửa sổ mới.
             @Override
             public boolean onCreateWindow(
                 WebView view,
@@ -292,8 +299,79 @@ public class MainActivity extends Activity {
             }
         });
 
-        // Tải Google Apps Script.
+        // Tải Google Apps Script sau khi đã đăng ký cầu nối camera.
         webView.loadUrl(WEB_APP_URL);
+    }
+
+    // CẦU NỐI JAVASCRIPT VỚI ANDROID.
+    private class AndroidScannerBridge {
+
+        @JavascriptInterface
+        public void startScanner() {
+            runOnUiThread(() -> openBarcodeScanner());
+        }
+    }
+
+    // MỞ GOOGLE CODE SCANNER.
+    private void openBarcodeScanner() {
+
+        if (barcodeScanner == null) {
+            Toast.makeText(
+                this,
+                "Camera chưa sẵn sàng.",
+                Toast.LENGTH_LONG
+            ).show();
+            return;
+        }
+
+        barcodeScanner.startScan()
+            .addOnSuccessListener(barcode -> {
+
+                String code = barcode.getRawValue();
+
+                if (code == null || code.trim().isEmpty()) {
+                    Toast.makeText(
+                        MainActivity.this,
+                        "Không đọc được mã vạch.",
+                        Toast.LENGTH_SHORT
+                    ).show();
+                    return;
+                }
+
+                Log.d(TAG, "Ma vach: " + code);
+
+                // Chuyển mã vạch an toàn về JavaScript.
+                String safeCode =
+                    org.json.JSONObject.quote(code);
+
+                if (webView != null) {
+                    webView.post(() -> {
+                        webView.evaluateJavascript(
+                            "if(typeof setScannedCode === 'function'){" +
+                            "setScannedCode(" + safeCode + ");" +
+                            "}else{" +
+                            "console.error('Khong tim thay setScannedCode');" +
+                            "}",
+                            value -> Log.d(
+                                TAG,
+                                "Tra ma vach ve JavaScript: " + value
+                            )
+                        );
+                    });
+                }
+            })
+            .addOnCanceledListener(() -> {
+                Log.d(TAG, "Nguoi dung huy quet ma vach");
+            })
+            .addOnFailureListener(e -> {
+                Log.e(TAG, "Loi quet ma vach", e);
+
+                Toast.makeText(
+                    MainActivity.this,
+                    "Không thể mở máy quét. Kiểm tra Google Play Services.",
+                    Toast.LENGTH_LONG
+                ).show();
+            });
     }
 
     // NHẬN KẾT QUẢ SAU KHI CHỌN TỆP.
@@ -319,7 +397,6 @@ public class MainActivity extends Activity {
                     data
                 );
 
-                // Dự phòng nếu thiết bị trả về một URI đơn.
                 if (results == null && data != null && data.getData() != null) {
                     results = new Uri[]{data.getData()};
                 }
@@ -330,7 +407,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Nút quay lại điện thoại.
+    // NÚT QUAY LẠI ĐIỆN THOẠI.
     @Override
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
@@ -340,7 +417,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Giải phóng tài nguyên.
+    // GIẢI PHÓNG TÀI NGUYÊN.
     @Override
     protected void onDestroy() {
 
@@ -358,4 +435,3 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 }
-```
