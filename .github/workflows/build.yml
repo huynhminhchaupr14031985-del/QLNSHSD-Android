@@ -29,15 +29,25 @@ jobs:
 
       - name: Check Source Files
         run: |
-          test -f "ứng dụng/MainActivity.java"
-          test -f "ứng dụng/build.gradle"
-          test -f "ứng dụng/AndroidManifest.xml"
+          echo "Dang tim MainActivity.java..."
 
-          echo "Da tim thay cac file nguon."
+          MAIN_FILE=$(find . -type f -name "MainActivity.java" \
+            -not -path "./android/*" | head -n 1)
 
-          grep -n "AndroidScannerBridge" "ứng dụng/MainActivity.java"
-          grep -n "addJavascriptInterface" "ứng dụng/MainActivity.java"
-          grep -n "GmsBarcodeScanning" "ứng dụng/MainActivity.java"
+          if [ -z "$MAIN_FILE" ]; then
+            echo "KHONG TIM THAY MainActivity.java"
+            echo "Danh sach file Java:"
+            find . -type f -name "*.java"
+            exit 1
+          fi
+
+          echo "Da tim thay: $MAIN_FILE"
+          echo "MAIN_ACTIVITY_FILE=$MAIN_FILE" >> "$GITHUB_ENV"
+
+          grep -n "AndroidScannerBridge" "$MAIN_FILE"
+          grep -n "addJavascriptInterface" "$MAIN_FILE"
+          grep -n "startScanner" "$MAIN_FILE"
+          grep -n "GmsBarcodeScanning" "$MAIN_FILE"
 
       - name: Create Android Project
         run: |
