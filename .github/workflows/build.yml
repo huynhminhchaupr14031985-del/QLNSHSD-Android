@@ -2,13 +2,13 @@
 name: Build Android APK
 
 on:
-  push:
-    branches:
-      - main
-      - master
-  workflow_dispatch:
+  push:
+    branches:
+     - main
+     - master
+  workflow_dispatch:
 
-jobs:
+  jobs:
   build:
     runs-on: ubuntu-latest
 
