@@ -2,251 +2,331 @@
 name: Build Android APK
 
 on:
-  push:
-    branches:
-      - main
-      - master
-  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  build:
+    runs-on: ubuntu-latest
 
-    steps:
-      # 1. Lấy mã nguồn từ GitHub
-      - name: Checkout Code
-        uses: actions/checkout@v4
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
 
-      # 2. Cài đặt Java 17
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-      # 3. Cài đặt Gradle
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.0'
 
-      # 4. Tự động tìm và kiểm tra MainActivity.java
-      - name: Check Source Files
-        shell: bash
-        run: |
-          echo "===== TIM MAINACTIVITY.JAVA ====="
+      - name: Create Android Project
+        run: |
+          mkdir -p android/app/src/main/java/vn/qlnshsd/app
+          mkdir -p android/app/src/main/res/drawable
+          mkdir -p android/app/src/main/res/mipmap-anydpi-v26
+          mkdir -p android/app/src/main/res/values
 
-          find . -type f -name "MainActivity.java" \
-            -not -path "./android/*"
+          cat > android/settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
 
-          MAIN_FILE=$(find . -type f -name "MainActivity.java" \
-            -not -path "./android/*" | head -n 1)
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
 
-          if [ -z "$MAIN_FILE" ]; then
-            echo "ERROR: KHONG TIM THAY MainActivity.java"
-            exit 1
-          fi
+          rootProject.name = 'QLNSHSD'
+          include ':app'
+          EOF
 
-          echo "DA TIM THAY: $MAIN_FILE"
+          cat > android/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.1.4' apply false
+          }
+          EOF
 
-          if ! grep -q "AndroidScannerBridge" "$MAIN_FILE"; then
-            echo "ERROR: THIEU AndroidScannerBridge"
-            exit 1
-          fi
+          cat > android/app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
 
-          if ! grep -q "addJavascriptInterface" "$MAIN_FILE"; then
-            echo "ERROR: THIEU addJavascriptInterface"
-            exit 1
-          fi
+          android {
+              namespace 'vn.qlnshsd.app'
+              compileSdk 34
 
-          if ! grep -q "startScanner" "$MAIN_FILE"; then
-            echo "ERROR: THIEU startScanner"
-            exit 1
-          fi
+              defaultConfig {
+                  applicationId 'vn.qlnshsd.app'
+                  minSdk 23
+                  targetSdk 28
+                  versionCode 3
+                  versionName '1.2'
+              }
 
-          if ! grep -q "GmsBarcodeScanning" "$MAIN_FILE"; then
-            echo "ERROR: THIEU GmsBarcodeScanning"
-            exit 1
-          fi
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
 
-          echo "MAIN_ACTIVITY_FILE=$MAIN_FILE" >> "$GITHUB_ENV"
+          cat > android/app/src/main/res/drawable/ic_launcher_box.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
 
-          echo "SOURCE CHECK PASSED"
+              <path
+                  android:fillColor="#176B43"
+                  android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
 
-      # 5. Tạo Android Project
-      - name: Create Android Project
-        shell: bash
-        run: |
-          mkdir -p android/app/src/main/java/vn/qlnshsd/app
-          mkdir -p android/app/src/main/res/drawable
-          mkdir -p android/app/src/main/res/values
+              <path
+                  android:fillColor="#DDA568"
+                  android:pathData="M18,35 L54,17 L91,35 L54,55 Z" />
 
-          # Tạo settings.gradle
-          cat > android/settings.gradle <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
+              <path
+                  android:fillColor="#C78A4B"
+                  android:pathData="M18,35 L54,55 L54,88 L18,68 Z" />
 
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
+              <path
+                  android:fillColor="#A96C39"
+                  android:pathData="M54,55 L91,35 L91,68 L54,88 Z" />
 
-          rootProject.name = 'QLNSHSD'
-          include ':app'
-          EOF
+              <path
+                  android:fillColor="#F4D4A0"
+                  android:pathData="M39,25 L48,21 L80,38 L71,43 Z" />
 
-          # Tạo build.gradle cấp dự án
-          cat > android/build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application' version '8.6.1' apply false
-          }
-          EOF
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M8,29 L32,29 L32,48 L8,48 Z" />
 
-          # Tạo build.gradle ứng dụng
-          cat > android/app/build.gradle <<'EOF'
-          plugins {
-              id 'com.android.application'
-          }
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M75,59 L100,59 L100,79 L75,79 Z" />
 
-          android {
-              namespace 'vn.qlnshsd.app'
-              compileSdk 35
+              <path
+                  android:fillColor="#176B43"
+                  android:pathData="M12,33 L28,33 L28,44 L12,44 Z" />
 
-              defaultConfig {
-                  applicationId 'vn.qlnshsd.app'
-                  minSdk 23
-                  targetSdk 35
-                  versionCode 2
-                  versionName '1.1'
-              }
+              <path
+                  android:fillColor="#176B43"
+                  android:pathData="M79,63 L96,63 L96,75 L79,75 Z" />
 
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-          }
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M13,25 L17,25 L17,31 L13,31 Z" />
 
-          dependencies {
-              implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
-          }
-          EOF
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M24,25 L28,25 L28,31 L24,31 Z" />
 
-          # Tạo AndroidManifest.xml
-          cat > android/app/src/main/AndroidManifest.xml <<'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M80,55 L84,55 L84,61 L80,61 Z" />
 
-              <uses-permission android:name="android.permission.INTERNET" />
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M91,55 L95,55 L95,61 L91,61 Z" />
 
-              <uses-feature
-                  android:name="android.hardware.camera"
-                  android:required="false" />
+          </vector>
+          EOF
 
-              <application
-                  android:allowBackup="false"
-                  android:label="QL NSX-HSD"
-                  android:icon="@drawable/ic_launcher_box"
-                  android:usesCleartextTraffic="false"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/launcher_background" />
+              <foreground android:drawable="@drawable/ic_launcher_box" />
+          </adaptive-icon>
+          EOF
 
-                  <meta-data
-                      android:name="com.google.mlkit.vision.DEPENDENCIES"
-                      android:value="barcode" />
+          cat > android/app/src/main/res/values/colors.xml <<'EOF'
+          <resources>
+              <color name="launcher_background">#176B43</color>
+          </resources>
+          EOF
 
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden"
-                      android:windowSoftInputMode="adjustResize">
+          cat > android/app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.CAMERA" />
 
-                  </activity>
-              </application>
-          </manifest>
-          EOF
+              <uses-feature
+                  android:name="android.hardware.camera"
+                  android:required="false" />
 
-          # Tạo icon ứng dụng
-          cat > android/app/src/main/res/drawable/ic_launcher_box.xml <<'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="108"
-              android:viewportHeight="108">
+              <application
+                  android:allowBackup="false"
+                  android:label="Quản lý NSX-HSD"
+                  android:icon="@drawable/ic_launcher_box"
+                  android:usesCleartextTraffic="true"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-              <path
-                  android:fillColor="#176B43"
-                  android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
 
-              <path
-                  android:fillColor="#DDA568"
-                  android:pathData="M18,35 L54,17 L91,35 L54,55 Z" />
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
 
-              <path
-                  android:fillColor="#C78A4B"
-                  android:pathData="M18,35 L54,55 L54,88 L18,68 Z" />
+                  </activity>
+              </application>
+          </manifest>
+          EOF
 
-              <path
-                  android:fillColor="#A96C39"
-                  android:pathData="M54,55 L91,35 L91,68 L54,88 Z" />
-          </vector>
-          EOF
+          cat > android/app/src/main/java/vn/qlnshsd/app/MainActivity.java <<'EOF'
+          package vn.qlnshsd.app;
 
-          # Tạo màu nền
-          cat > android/app/src/main/res/values/colors.xml <<'EOF'
-          <resources>
-              <color name="launcher_background">#176B43</color>
-          </resources>
-          EOF
+          import android.app.Activity;
+          import android.app.AlertDialog;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebSettings;
+          import android.webkit.JsResult;
+          import android.webkit.JsPromptResult;
+          import android.webkit.ConsoleMessage;
 
-          # Sao chép đúng MainActivity đã tìm được
-          if [ -z "$MAIN_ACTIVITY_FILE" ]; then
-            echo "ERROR: Khong co duong dan MainActivity"
-            exit 1
-          fi
+          public class MainActivity extends Activity {
 
-          cp "$MAIN_ACTIVITY_FILE" \
-            android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
+              private WebView webView;
 
-          echo "DA SAO CHEP MAINACTIVITY THANH CONG"
+              private static final String APP_URL =
+                  "https://script.google.com/macros/s/AKfycbxYjSfJ5VItuCfpXS0HTLi2eBFS6Masai5n89qzW49RmHUdX8Gp9bSTKHaBd69F6eDA/exec";
 
-      # 6. Kiểm tra kết nối camera trong mã Android
-      - name: Verify Camera Connection
-        shell: bash
-        run: |
-          JAVA_FILE="android/app/src/main/java/vn/qlnshsd/app/MainActivity.java"
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
 
-          test -f "$JAVA_FILE"
+                  webView = new WebView(this);
+                  setContentView(webView);
 
-          grep -q "AndroidScannerBridge" "$JAVA_FILE"
-          grep -q "addJavascriptInterface" "$JAVA_FILE"
-          grep -q "startScanner" "$JAVA_FILE"
-          grep -q "GmsBarcodeScanning" "$JAVA_FILE"
+                  WebSettings settings = webView.getSettings();
 
-          echo "CAMERA SOURCE VERIFIED"
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+                  settings.setDatabaseEnabled(true);
+                  settings.setJavaScriptCanOpenWindowsAutomatically(true);
+                  settings.setSupportMultipleWindows(false);
+                  settings.setLoadsImagesAutomatically(true);
 
-      # 7. Biên dịch APK
-      - name: Build APK
-        run: |
-          gradle --version
-          gradle -p android assembleDebug
+                  webView.setWebViewClient(new WebViewClient());
 
-      # 8. Kiểm tra và tải APK lên GitHub
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: QL-NSX-HSD-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          
+                  webView.setWebChromeClient(new WebChromeClient() {
+
+                      @Override
+                      public boolean onJsAlert(
+                          WebView view,
+                          String url,
+                          String message,
+                          JsResult result
+                      ) {
+                          new AlertDialog.Builder(MainActivity.this)
+                              .setTitle("Thông báo")
+                              .setMessage(message)
+                              .setPositiveButton(
+                                  "Đồng ý",
+                                  (dialog, which) -> result.confirm()
+                              )
+                              .setOnCancelListener(
+                                  dialog -> result.cancel()
+                              )
+                              .show();
+
+                          return true;
+                      }
+
+                      @Override
+                      public boolean onJsConfirm(
+                          WebView view,
+                          String url,
+                          String message,
+                          JsResult result
+                      ) {
+                          new AlertDialog.Builder(MainActivity.this)
+                              .setTitle("Xác nhận xóa số lô")
+                              .setMessage(message)
+                              .setPositiveButton(
+                                  "Đồng ý",
+                                  (dialog, which) -> result.confirm()
+                              )
+                              .setNegativeButton(
+                                  "Hủy",
+                                  (dialog, which) -> result.cancel()
+                              )
+                              .setOnCancelListener(
+                                  dialog -> result.cancel()
+                              )
+                              .show();
+
+                          return true;
+                      }
+
+                      @Override
+                      public boolean onJsPrompt(
+                          WebView view,
+                          String url,
+                          String message,
+                          String defaultValue,
+                          JsPromptResult result
+                      ) {
+                          result.cancel();
+                          return true;
+                      }
+
+                      @Override
+                      public boolean onConsoleMessage(
+                          ConsoleMessage message
+                      ) {
+                          android.util.Log.d(
+                              "QLNSX_HSD",
+                              message.message()
+                          );
+                          return true;
+                      }
+                  });
+
+                  webView.loadUrl(APP_URL);
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (webView != null && webView.canGoBack()) {
+                      webView.goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: |
+          gradle --version
+          gradle -p android assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: QL-NSX-HSD-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
