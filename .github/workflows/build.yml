@@ -13,26 +13,75 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Lấy mã nguồn GitHub
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      # 2. Cài đặt Java 17
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. Cài đặt Gradle 8.7
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
+      # 4. Tìm và kiểm tra MainActivity.java
+      - name: Check Source Files
+        shell: bash
+        run: |
+          echo "===== TIM MAINACTIVITY.JAVA ====="
+
+          find . -type f -name "MainActivity.java" \
+            -not -path "./android/*"
+
+          MAIN_FILE=$(find . -type f -name "MainActivity.java" \
+            -not -path "./android/*" | head -n 1)
+
+          if [ -z "$MAIN_FILE" ]; then
+            echo "ERROR: KHONG TIM THAY MainActivity.java"
+            exit 1
+          fi
+
+          echo "DA TIM THAY: $MAIN_FILE"
+
+          grep -q "AndroidScannerBridge" "$MAIN_FILE" || {
+            echo "ERROR: THIEU AndroidScannerBridge"
+            exit 1
+          }
+
+          grep -q "addJavascriptInterface" "$MAIN_FILE" || {
+            echo "ERROR: THIEU addJavascriptInterface"
+            exit 1
+          }
+
+          grep -q "startScanner" "$MAIN_FILE" || {
+            echo "ERROR: THIEU startScanner"
+            exit 1
+          }
+
+          grep -q "GmsBarcodeScanning" "$MAIN_FILE" || {
+            echo "ERROR: THIEU GmsBarcodeScanning"
+            exit 1
+          }
+
+          echo "MAIN_ACTIVITY_FILE=$MAIN_FILE" >> "$GITHUB_ENV"
+
+          echo "SOURCE CHECK PASSED"
+
+      # 5. Tạo Android Project
       - name: Create Android Project
+        shell: bash
         run: |
           mkdir -p android/app/src/main/java/vn/qlnshsd/app
           mkdir -p android/app/src/main/res/drawable
           mkdir -p android/app/src/main/res/values
 
+          # Cấu hình Android Project
           cat > android/settings.gradle <<'EOF'
           pluginManagement {
               repositories {
@@ -54,12 +103,21 @@ jobs:
           include ':app'
           EOF
 
+          # Cấu hình Android Gradle Plugin
           cat > android/build.gradle <<'EOF'
           plugins {
               id 'com.android.application' version '8.6.1' apply false
           }
           EOF
 
+          # BẬT ANDROIDX - KHẮC PHỤC LỖI BUILD #167
+          cat > android/gradle.properties <<'EOF'
+          android.useAndroidX=true
+          android.enableJetifier=true
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          EOF
+
+          # Cấu hình ứng dụng Android
           cat > android/app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
@@ -73,8 +131,8 @@ jobs:
                   applicationId 'vn.qlnshsd.app'
                   minSdk 23
                   targetSdk 35
-                  versionCode 4
-                  versionName '1.3'
+                  versionCode 3
+                  versionName '1.2'
               }
 
               compileOptions {
@@ -88,7 +146,9 @@ jobs:
           }
           EOF
 
+          # AndroidManifest.xml
           cat > android/app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
               <uses-permission android:name="android.permission.INTERNET" />
@@ -101,7 +161,7 @@ jobs:
                   android:allowBackup="false"
                   android:label="Quản lý NSX-HSD"
                   android:icon="@drawable/ic_launcher_box"
-                  android:usesCleartextTraffic="true"
+                  android:usesCleartextTraffic="false"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
                   <meta-data
@@ -111,7 +171,8 @@ jobs:
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      android:configChanges="orientation|screenSize|keyboardHidden"
+                      android:windowSoftInputMode="adjustResize">
 
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
@@ -123,54 +184,94 @@ jobs:
           </manifest>
           EOF
 
+          # Tạo icon ứng dụng
           cat > android/app/src/main/res/drawable/ic_launcher_box.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp"
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
+
               <path
                   android:fillColor="#176B43"
                   android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+
               <path
                   android:fillColor="#DDA568"
                   android:pathData="M18,35 L54,17 L91,35 L54,55 Z" />
+
               <path
                   android:fillColor="#C78A4B"
                   android:pathData="M18,35 L54,55 L54,88 L18,68 Z" />
+
               <path
                   android:fillColor="#A96C39"
                   android:pathData="M54,55 L91,35 L91,68 L54,88 Z" />
           </vector>
           EOF
 
+          # Màu nền icon
           cat > android/app/src/main/res/values/colors.xml <<'EOF'
           <resources>
               <color name="launcher_background">#176B43</color>
           </resources>
           EOF
 
-          # Dùng MainActivity.java thật trong repository.
-          # Không tạo MainActivity.java giả bằng heredoc.
-          cp app/MainActivity.java android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
+          # Sao chép MainActivity.java đã tìm được
+          if [ -z "$MAIN_ACTIVITY_FILE" ]; then
+            echo "ERROR: KHONG TIM THAY DUONG DAN MAINACTIVITY"
+            exit 1
+          fi
 
-      - name: Check Camera Source
+          cp "$MAIN_ACTIVITY_FILE" \
+            android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
+
+          echo "DA SAO CHEP MAINACTIVITY THANH CONG"
+
+      # 6. Kiểm tra kết nối camera
+      - name: Verify Camera Connection
+        shell: bash
         run: |
-          echo "Checking AndroidScanner..."
-          grep -n "AndroidScannerBridge" android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
-          grep -n "addJavascriptInterface" android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
-          grep -n "startScanner" android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
-          grep -n "GmsBarcodeScanning" android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
+          JAVA_FILE="android/app/src/main/java/vn/qlnshsd/app/MainActivity.java"
 
+          test -f "$JAVA_FILE"
+
+          grep -q "AndroidScannerBridge" "$JAVA_FILE"
+          grep -q "addJavascriptInterface" "$JAVA_FILE"
+          grep -q "startScanner" "$JAVA_FILE"
+          grep -q "GmsBarcodeScanning" "$JAVA_FILE"
+
+          echo "CAMERA SOURCE VERIFIED"
+
+      # 7. Kiểm tra AndroidX
+      - name: Verify AndroidX
+        run: |
+          grep -q "android.useAndroidX=true" android/gradle.properties
+          echo "ANDROIDX ENABLED"
+
+      # 8. Build APK
       - name: Build APK
         run: |
           gradle --version
           gradle -p android assembleDebug
 
+      # 9. Kiểm tra APK
+      - name: Check APK
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "ERROR: KHONG TAO DUOC APK"
+            exit 1
+          fi
+
+          ls -lh "$APK"
+          echo "APK BUILD SUCCESSFUL"
+
+      # 10. Tải APK lên GitHub
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: QL-NSX-HSD-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          
