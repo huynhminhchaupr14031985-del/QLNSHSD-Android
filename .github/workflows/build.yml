@@ -17,59 +17,52 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # 2. Cài đặt Java 17
+      # 2. Cài Java 17
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. Cài đặt Gradle 8.7
+      # 3. Cài Gradle 8.7
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      # 4. Tìm và kiểm tra MainActivity.java
+      # 4. Tìm đúng MainActivity.java có Google Scanner mới
       - name: Check Source Files
         shell: bash
         run: |
-          echo "===== TIM MAINACTIVITY.JAVA ====="
+          echo "===== KIEM TRA MAINACTIVITY ====="
 
-          find . -type f -name "MainActivity.java" \
-            -not -path "./android/*"
+          MAIN_FILE=""
 
-          MAIN_FILE=$(find . -type f -name "MainActivity.java" \
-            -not -path "./android/*" | head -n 1)
+          while IFS= read -r FILE; do
+            if grep -q "com.google.mlkit.vision.codescanner.GmsBarcodeScanner" "$FILE" &&
+               grep -q "com.google.mlkit.vision.codescanner.GmsBarcodeScanning" "$FILE" &&
+               grep -q "AndroidScannerBridge" "$FILE" &&
+               grep -q "addJavascriptInterface" "$FILE" &&
+               grep -q "startScanner" "$FILE"; then
+              MAIN_FILE="$FILE"
+              break
+            fi
+          done < <(find . -type f -name "MainActivity.java" \
+            -not -path "./android/*" \
+            -not -path "./.git/*" | sort)
 
           if [ -z "$MAIN_FILE" ]; then
-            echo "ERROR: KHONG TIM THAY MainActivity.java"
+            echo "ERROR: KHONG TIM THAY MAINACTIVITY DUNG"
+            echo "Danh sach MainActivity.java:"
+            find . -type f -name "MainActivity.java"
             exit 1
           fi
 
-          echo "DA TIM THAY: $MAIN_FILE"
-
-          grep -q "AndroidScannerBridge" "$MAIN_FILE" || {
-            echo "ERROR: THIEU AndroidScannerBridge"
-            exit 1
-          }
-
-          grep -q "addJavascriptInterface" "$MAIN_FILE" || {
-            echo "ERROR: THIEU addJavascriptInterface"
-            exit 1
-          }
-
-          grep -q "startScanner" "$MAIN_FILE" || {
-            echo "ERROR: THIEU startScanner"
-            exit 1
-          }
-
-          grep -q "GmsBarcodeScanning" "$MAIN_FILE" || {
-            echo "ERROR: THIEU GmsBarcodeScanning"
-            exit 1
-          }
-
+          echo "DA CHON FILE: $MAIN_FILE"
           echo "MAIN_ACTIVITY_FILE=$MAIN_FILE" >> "$GITHUB_ENV"
+
+          echo "===== KIEM TRA IMPORT ====="
+          grep "GmsBarcode" "$MAIN_FILE"
 
           echo "SOURCE CHECK PASSED"
 
@@ -81,7 +74,7 @@ jobs:
           mkdir -p android/app/src/main/res/drawable
           mkdir -p android/app/src/main/res/values
 
-          # Cấu hình Android Project
+          # Settings Gradle
           cat > android/settings.gradle <<'EOF'
           pluginManagement {
               repositories {
@@ -103,21 +96,21 @@ jobs:
           include ':app'
           EOF
 
-          # Cấu hình Android Gradle Plugin
+          # Android Gradle Plugin
           cat > android/build.gradle <<'EOF'
           plugins {
               id 'com.android.application' version '8.6.1' apply false
           }
           EOF
 
-          # BẬT ANDROIDX - KHẮC PHỤC LỖI BUILD #167
+          # AndroidX
           cat > android/gradle.properties <<'EOF'
           android.useAndroidX=true
           android.enableJetifier=true
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           EOF
 
-          # Cấu hình ứng dụng Android
+          # App Gradle
           cat > android/app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
@@ -146,7 +139,7 @@ jobs:
           }
           EOF
 
-          # AndroidManifest.xml
+          # Android Manifest
           cat > android/app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -184,7 +177,7 @@ jobs:
           </manifest>
           EOF
 
-          # Tạo icon ứng dụng
+          # Icon ứng dụng
           cat > android/app/src/main/res/drawable/ic_launcher_box.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp"
@@ -210,25 +203,23 @@ jobs:
           </vector>
           EOF
 
-          # Màu nền icon
+          # Màu ứng dụng
           cat > android/app/src/main/res/values/colors.xml <<'EOF'
           <resources>
               <color name="launcher_background">#176B43</color>
           </resources>
           EOF
 
-          # Sao chép MainActivity.java đã tìm được
-          if [ -z "$MAIN_ACTIVITY_FILE" ]; then
-            echo "ERROR: KHONG TIM THAY DUONG DAN MAINACTIVITY"
-            exit 1
-          fi
-
+          # Sao chép đúng MainActivity đã kiểm tra
           cp "$MAIN_ACTIVITY_FILE" \
             android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
 
-          echo "DA SAO CHEP MAINACTIVITY THANH CONG"
+          echo "===== MAINACTIVITY DA DUOC SAO CHEP ====="
 
-      # 6. Kiểm tra kết nối camera
+          grep "GmsBarcode" \
+            android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
+
+      # 6. Kiểm tra MainActivity sau khi sao chép
       - name: Verify Camera Connection
         shell: bash
         run: |
@@ -236,27 +227,41 @@ jobs:
 
           test -f "$JAVA_FILE"
 
+          grep -q "com.google.mlkit.vision.codescanner.GmsBarcodeScanner" "$JAVA_FILE"
+          grep -q "com.google.mlkit.vision.codescanner.GmsBarcodeScanning" "$JAVA_FILE"
           grep -q "AndroidScannerBridge" "$JAVA_FILE"
           grep -q "addJavascriptInterface" "$JAVA_FILE"
           grep -q "startScanner" "$JAVA_FILE"
-          grep -q "GmsBarcodeScanning" "$JAVA_FILE"
+
+          if grep -q "com.google.android.gms.code.scanner" "$JAVA_FILE"; then
+            echo "ERROR: VAN CON IMPORT CU"
+            exit 1
+          fi
 
           echo "CAMERA SOURCE VERIFIED"
 
-      # 7. Kiểm tra AndroidX
-      - name: Verify AndroidX
+      # 7. Kiểm tra thư viện Scanner và AndroidX
+      - name: Verify Dependencies
+        shell: bash
         run: |
           grep -q "android.useAndroidX=true" android/gradle.properties
+
+          grep -q "play-services-code-scanner:16.1.0" \
+            android/app/build.gradle
+
           echo "ANDROIDX ENABLED"
+          echo "GOOGLE SCANNER DEPENDENCY VERIFIED"
 
       # 8. Build APK
       - name: Build APK
+        shell: bash
         run: |
           gradle --version
-          gradle -p android assembleDebug
+          gradle -p android assembleDebug --stacktrace
 
       # 9. Kiểm tra APK
       - name: Check APK
+        shell: bash
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
 
@@ -275,3 +280,4 @@ jobs:
           name: QL-NSX-HSD-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          
