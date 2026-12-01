@@ -233,64 +233,102 @@ public class MainActivity extends Activity {
     }
 
     // Mở máy quét mã vạch Google
+    
     private void openBarcodeScanner() {
 
-        if (barcodeScanner == null) {
-            barcodeScanner = GmsBarcodeScanning.getClient(this);
-        }
+    if (barcodeScanner == null) {
+        barcodeScanner = GmsBarcodeScanning.getClient(this);
+    }
 
-        barcodeScanner.startScan()
-            .addOnSuccessListener(barcode -> {
+    barcodeScanner.startScan()
+        .addOnSuccessListener(barcode -> {
 
-                String code = barcode.getRawValue();
+            String code = barcode.getRawValue();
 
-                if (code != null && !code.trim().isEmpty()) {
+            if (code == null || code.trim().isEmpty()) {
+                runOnUiThread(() ->
+                    Toast.makeText(
+                        MainActivity.this,
+                        "Không đọc được mã vạch",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                );
+                return;
+            }
 
-                    String jsCode =
-                        org.json.JSONObject.quote(code);
+            final String scannedCode = code.trim();
 
-                    runOnUiThread(() -> {
+            runOnUiThread(() -> {
 
-                        webView.evaluateJavascript(
-                            "if(typeof setScannedCode === 'function'){" +
-                            "setScannedCode(" + jsCode + ");" +
-                            "}else{" +
-                            "console.error('Khong tim thay setScannedCode');" +
-                            "}",
-                            null
+                if (webView == null) return;
+
+                String jsCode =
+                    org.json.JSONObject.quote(scannedCode);
+
+                String javascript =
+                    "(function() {" +
+                    "  if (typeof window.setScannedCode === 'function') {" +
+                    "    window.setScannedCode(" + jsCode + ");" +
+                    "    return 'SUCCESS';" +
+                    "  } else {" +
+                    "    return 'ERROR: Không tìm thấy setScannedCode';" +
+                    "  }" +
+                    "})();";
+
+                webView.evaluateJavascript(
+                    javascript,
+                    result -> {
+
+                        android.util.Log.d(
+                            "BarcodeScanner",
+                            "Ma da quet: " + scannedCode +
+                            " | Ket qua HTML: " + result
                         );
 
-                        Toast.makeText(
-                            MainActivity.this,
-                            "Đã quét: " + code,
-                            Toast.LENGTH_SHORT
-                        ).show();
-                    });
-                }
-            })
-            .addOnCanceledListener(() -> {
+                        if (result != null &&
+                            result.contains("ERROR")) {
 
-                Toast.makeText(
-                    MainActivity.this,
-                    "Đã hủy quét mã",
-                    Toast.LENGTH_SHORT
-                ).show();
-            })
-            .addOnFailureListener(error -> {
+                            Toast.makeText(
+                                MainActivity.this,
+                                "HTML chưa có hàm nhận mã vạch",
+                                Toast.LENGTH_LONG
+                            ).show();
+                        } else {
 
-                Toast.makeText(
-                    MainActivity.this,
-                    "Lỗi quét mã: " + error.getMessage(),
-                    Toast.LENGTH_LONG
-                ).show();
-
-                android.util.Log.e(
-                    "BarcodeScanner",
-                    "Scanner error",
-                    error
+                            Toast.makeText(
+                                MainActivity.this,
+                                "Đã quét mã: " + scannedCode,
+                                Toast.LENGTH_SHORT
+                            ).show();
+                        }
+                    }
                 );
             });
-    }
+        })
+        .addOnCanceledListener(() -> {
+
+            Toast.makeText(
+                MainActivity.this,
+                "Đã hủy quét mã",
+                Toast.LENGTH_SHORT
+            ).show();
+        })
+        .addOnFailureListener(error -> {
+
+            Toast.makeText(
+                MainActivity.this,
+                "Lỗi quét mã: " + error.getMessage(),
+                Toast.LENGTH_LONG
+            ).show();
+
+            android.util.Log.e(
+                "BarcodeScanner",
+                "Scanner error",
+                error
+            );
+        });
+}
+    
 
     // Nhận kết quả chọn ảnh hoặc tệp
     @Override
