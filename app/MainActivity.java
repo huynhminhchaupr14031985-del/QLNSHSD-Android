@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 1001;
 
     private static final String WEB_APP_URL =
-        "https://script.google.com/macros/s/AKfycbxYjSfJ5VItuCfpXS0HTLi2eBFS6Masai5n89qzW49RmHUdX8Gp9bSTKHaBd69F6eDA/exec";
+        "https://script.google.com/macros/s/AKfycbxqoc_aFZxCS-dcH5_AdACzBmR4MrQDmQeylTupZK_3rOo_6HJwBRX9X490THRUz0pk/exec";
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
