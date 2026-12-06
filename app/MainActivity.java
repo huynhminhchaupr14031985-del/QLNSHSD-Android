@@ -234,7 +234,8 @@ public class MainActivity extends Activity {
 
     // Mở máy quét mã vạch Google
     
-    private void openBarcodeScanner() {
+    
+private void openBarcodeScanner() {
 
     if (barcodeScanner == null) {
         barcodeScanner = GmsBarcodeScanning.getClient(this);
@@ -246,13 +247,11 @@ public class MainActivity extends Activity {
             String code = barcode.getRawValue();
 
             if (code == null || code.trim().isEmpty()) {
-                runOnUiThread(() ->
-                    Toast.makeText(
-                        MainActivity.this,
-                        "Không đọc được mã vạch",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                );
+                Toast.makeText(
+                    MainActivity.this,
+                    "Không đọc được mã vạch",
+                    Toast.LENGTH_SHORT
+                ).show();
                 return;
             }
 
@@ -267,12 +266,29 @@ public class MainActivity extends Activity {
 
                 String javascript =
                     "(function() {" +
+                    "  var code = " + jsCode + ";" +
+
                     "  if (typeof window.setScannedCode === 'function') {" +
-                    "    window.setScannedCode(" + jsCode + ");" +
-                    "    return 'SUCCESS';" +
-                    "  } else {" +
-                    "    return 'ERROR: Không tìm thấy setScannedCode';" +
+                    "    try { window.setScannedCode(code); }" +
+                    "    catch(e) { console.error('setScannedCode:', e); }" +
                     "  }" +
+
+                    "  var input = document.getElementById('code');" +
+
+                    "  if (!input) {" +
+                    "    return 'ERROR:NO_CODE_FIELD';" +
+                    "  }" +
+
+                    "  if (input.value !== code) {" +
+                    "    input.value = code;" +
+                    "    input.dispatchEvent(new Event('input', {bubbles:true}));" +
+                    "    input.dispatchEvent(new Event('change', {bubbles:true}));" +
+                    "  }" +
+
+                    "  return input.value === code" +
+                    "    ? 'SUCCESS:CODE_FILLED'" +
+                    "    : 'ERROR:CODE_NOT_FILLED';" +
+
                     "})();";
 
                 webView.evaluateJavascript(
@@ -281,24 +297,25 @@ public class MainActivity extends Activity {
 
                         android.util.Log.d(
                             "BarcodeScanner",
-                            "Ma da quet: " + scannedCode +
-                            " | Ket qua HTML: " + result
+                            "Ma quet: " + scannedCode +
+                            " | HTML: " + result
                         );
 
                         if (result != null &&
-                            result.contains("ERROR")) {
+                            result.contains("SUCCESS")) {
 
                             Toast.makeText(
                                 MainActivity.this,
-                                "HTML chưa có hàm nhận mã vạch",
+                                "Đã điền mã: " + scannedCode,
                                 Toast.LENGTH_LONG
                             ).show();
+
                         } else {
 
                             Toast.makeText(
                                 MainActivity.this,
-                                "Đã quét mã: " + scannedCode,
-                                Toast.LENGTH_SHORT
+                                "Quét được mã nhưng HTML chưa nhận được. Kết quả: " + result,
+                                Toast.LENGTH_LONG
                             ).show();
                         }
                     }
@@ -328,6 +345,7 @@ public class MainActivity extends Activity {
             );
         });
 }
+
     
 
     // Nhận kết quả chọn ảnh hoặc tệp
