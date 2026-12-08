@@ -30,41 +30,32 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      # 4. Tìm đúng MainActivity.java có Google Scanner mới
+      # 4. Chọn chính xác file app/MainActivity.java
       - name: Check Source Files
         shell: bash
         run: |
-          echo "===== KIEM TRA MAINACTIVITY ====="
+          MAIN_FILE="app/MainActivity.java"
 
-          MAIN_FILE=""
-
-          while IFS= read -r FILE; do
-            if grep -q "com.google.mlkit.vision.codescanner.GmsBarcodeScanner" "$FILE" &&
-               grep -q "com.google.mlkit.vision.codescanner.GmsBarcodeScanning" "$FILE" &&
-               grep -q "AndroidScannerBridge" "$FILE" &&
-               grep -q "addJavascriptInterface" "$FILE" &&
-               grep -q "startScanner" "$FILE"; then
-              MAIN_FILE="$FILE"
-              break
-            fi
-          done < <(find . -type f -name "MainActivity.java" \
-            -not -path "./android/*" \
-            -not -path "./.git/*" | sort)
-
-          if [ -z "$MAIN_FILE" ]; then
-            echo "ERROR: KHONG TIM THAY MAINACTIVITY DUNG"
+          if [ ! -f "$MAIN_FILE" ]; then
+            echo "ERROR: KHONG TIM THAY $MAIN_FILE"
             echo "Danh sach MainActivity.java:"
             find . -type f -name "MainActivity.java"
             exit 1
           fi
 
-          echo "DA CHON FILE: $MAIN_FILE"
-          echo "MAIN_ACTIVITY_FILE=$MAIN_FILE" >> "$GITHUB_ENV"
+          echo "===== FILE JAVA DUOC CHON ====="
+          echo "$MAIN_FILE"
 
-          echo "===== KIEM TRA IMPORT ====="
-          grep "GmsBarcode" "$MAIN_FILE"
+          grep -q "GmsBarcodeScanner" "$MAIN_FILE"
+          grep -q "GmsBarcodeScanning" "$MAIN_FILE"
+          grep -q "AndroidScannerBridge" "$MAIN_FILE"
+          grep -q "addJavascriptInterface" "$MAIN_FILE"
+          grep -q "startScanner" "$MAIN_FILE"
+          grep -q "SUCCESS:CODE_FILLED" "$MAIN_FILE"
 
           echo "SOURCE CHECK PASSED"
+
+          echo "MAIN_ACTIVITY_FILE=$MAIN_FILE" >> "$GITHUB_ENV"
 
       # 5. Tạo Android Project
       - name: Create Android Project
@@ -74,7 +65,6 @@ jobs:
           mkdir -p android/app/src/main/res/drawable
           mkdir -p android/app/src/main/res/values
 
-          # Settings Gradle
           cat > android/settings.gradle <<'EOF'
           pluginManagement {
               repositories {
@@ -96,21 +86,18 @@ jobs:
           include ':app'
           EOF
 
-          # Android Gradle Plugin
           cat > android/build.gradle <<'EOF'
           plugins {
               id 'com.android.application' version '8.6.1' apply false
           }
           EOF
 
-          # AndroidX
           cat > android/gradle.properties <<'EOF'
           android.useAndroidX=true
           android.enableJetifier=true
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           EOF
 
-          # App Gradle
           cat > android/app/build.gradle <<'EOF'
           plugins {
               id 'com.android.application'
@@ -124,8 +111,8 @@ jobs:
                   applicationId 'vn.qlnshsd.app'
                   minSdk 23
                   targetSdk 35
-                  versionCode 3
-                  versionName '1.2'
+                  versionCode 4
+                  versionName '1.3'
               }
 
               compileOptions {
@@ -139,7 +126,6 @@ jobs:
           }
           EOF
 
-          # Android Manifest
           cat > android/app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -177,7 +163,6 @@ jobs:
           </manifest>
           EOF
 
-          # Icon ứng dụng
           cat > android/app/src/main/res/drawable/ic_launcher_box.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
               android:width="108dp"
@@ -203,23 +188,23 @@ jobs:
           </vector>
           EOF
 
-          # Màu ứng dụng
           cat > android/app/src/main/res/values/colors.xml <<'EOF'
           <resources>
               <color name="launcher_background">#176B43</color>
           </resources>
           EOF
 
-          # Sao chép đúng MainActivity đã kiểm tra
+          # Sao chép đúng file Java chính
           cp "$MAIN_ACTIVITY_FILE" \
             android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
 
-          echo "===== MAINACTIVITY DA DUOC SAO CHEP ====="
-
+          echo "===== KIEM TRA FILE DA SAO CHEP ====="
           grep "GmsBarcode" \
             android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
 
-      # 6. Kiểm tra MainActivity sau khi sao chép
+          echo "DA SAO CHEP MAINACTIVITY"
+
+      # 6. Xác nhận đúng mã Java mới
       - name: Verify Camera Connection
         shell: bash
         run: |
@@ -227,20 +212,20 @@ jobs:
 
           test -f "$JAVA_FILE"
 
-          grep -q "com.google.mlkit.vision.codescanner.GmsBarcodeScanner" "$JAVA_FILE"
-          grep -q "com.google.mlkit.vision.codescanner.GmsBarcodeScanning" "$JAVA_FILE"
+          grep -q "GmsBarcodeScanner" "$JAVA_FILE"
+          grep -q "GmsBarcodeScanning" "$JAVA_FILE"
           grep -q "AndroidScannerBridge" "$JAVA_FILE"
           grep -q "addJavascriptInterface" "$JAVA_FILE"
-          grep -q "startScanner" "$JAVA_FILE"
+          grep -q "SUCCESS:CODE_FILLED" "$JAVA_FILE"
 
-          if grep -q "com.google.android.gms.code.scanner" "$JAVA_FILE"; then
-            echo "ERROR: VAN CON IMPORT CU"
+          if grep -q "Đã quét mã:" "$JAVA_FILE"; then
+            echo "ERROR: PHAT HIEN THONG BAO JAVA CU"
             exit 1
           fi
 
-          echo "CAMERA SOURCE VERIFIED"
+          echo "MAINACTIVITY COPY VERIFIED"
 
-      # 7. Kiểm tra thư viện Scanner và AndroidX
+      # 7. Kiểm tra thư viện
       - name: Verify Dependencies
         shell: bash
         run: |
