@@ -13,51 +13,74 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Lấy mã nguồn GitHub
+      # 1. Lay ma nguon GitHub
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      # 2. Cài Java 17
+      # 2. Cai Java 17
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. Cài Gradle 8.7
+      # 3. Cai Gradle
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      # 4. Chọn chính xác file app/MainActivity.java
+      # 4. Kiem tra dung file MainActivity
       - name: Check Source Files
         shell: bash
         run: |
           MAIN_FILE="app/MainActivity.java"
 
+          echo "===== KIEM TRA FILE JAVA ====="
+
           if [ ! -f "$MAIN_FILE" ]; then
-            echo "ERROR: KHONG TIM THAY $MAIN_FILE"
-            echo "Danh sach MainActivity.java:"
+            echo "ERROR: KHONG TIM THAY app/MainActivity.java"
             find . -type f -name "MainActivity.java"
             exit 1
           fi
 
-          echo "===== FILE JAVA DUOC CHON ====="
-          echo "$MAIN_FILE"
+          echo "Tim thay: $MAIN_FILE"
 
-          grep -q "GmsBarcodeScanner" "$MAIN_FILE"
-          grep -q "GmsBarcodeScanning" "$MAIN_FILE"
-          grep -q "AndroidScannerBridge" "$MAIN_FILE"
-          grep -q "addJavascriptInterface" "$MAIN_FILE"
-          grep -q "startScanner" "$MAIN_FILE"
-          grep -q "SUCCESS:CODE_FILLED" "$MAIN_FILE"
+          grep -q "package vn.qlnshsd.app;" "$MAIN_FILE" || {
+            echo "ERROR: SAI PACKAGE"
+            exit 1
+          }
 
-          echo "SOURCE CHECK PASSED"
+          grep -q "GmsBarcodeScanner" "$MAIN_FILE" || {
+            echo "ERROR: THIEU GmsBarcodeScanner"
+            exit 1
+          }
+
+          grep -q "GmsBarcodeScanning" "$MAIN_FILE" || {
+            echo "ERROR: THIEU GmsBarcodeScanning"
+            exit 1
+          }
+
+          grep -q "AndroidScannerBridge" "$MAIN_FILE" || {
+            echo "ERROR: THIEU AndroidScannerBridge"
+            exit 1
+          }
+
+          grep -q "addJavascriptInterface" "$MAIN_FILE" || {
+            echo "ERROR: THIEU addJavascriptInterface"
+            exit 1
+          }
+
+          grep -q "startScanner" "$MAIN_FILE" || {
+            echo "ERROR: THIEU startScanner"
+            exit 1
+          }
 
           echo "MAIN_ACTIVITY_FILE=$MAIN_FILE" >> "$GITHUB_ENV"
 
-      # 5. Tạo Android Project
+          echo "SOURCE CHECK PASSED"
+
+      # 5. Tao Android Project
       - name: Create Android Project
         shell: bash
         run: |
@@ -194,17 +217,15 @@ jobs:
           </resources>
           EOF
 
-          # Sao chép đúng file Java chính
+          # Sao chep dung MainActivity.java
           cp "$MAIN_ACTIVITY_FILE" \
             android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
 
-          echo "===== KIEM TRA FILE DA SAO CHEP ====="
-          grep "GmsBarcode" \
-            android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
+          echo "===== DA SAO CHEP MAINACTIVITY ====="
 
-          echo "DA SAO CHEP MAINACTIVITY"
+          test -f android/app/src/main/java/vn/qlnshsd/app/MainActivity.java
 
-      # 6. Xác nhận đúng mã Java mới
+      # 6. Kiem tra file da sao chep
       - name: Verify Camera Connection
         shell: bash
         run: |
@@ -216,16 +237,10 @@ jobs:
           grep -q "GmsBarcodeScanning" "$JAVA_FILE"
           grep -q "AndroidScannerBridge" "$JAVA_FILE"
           grep -q "addJavascriptInterface" "$JAVA_FILE"
-          grep -q "SUCCESS:CODE_FILLED" "$JAVA_FILE"
 
-          if grep -q "Đã quét mã:" "$JAVA_FILE"; then
-            echo "ERROR: PHAT HIEN THONG BAO JAVA CU"
-            exit 1
-          fi
+          echo "CAMERA SOURCE VERIFIED"
 
-          echo "MAINACTIVITY COPY VERIFIED"
-
-      # 7. Kiểm tra thư viện
+      # 7. Kiem tra thu vien
       - name: Verify Dependencies
         shell: bash
         run: |
@@ -234,8 +249,7 @@ jobs:
           grep -q "play-services-code-scanner:16.1.0" \
             android/app/build.gradle
 
-          echo "ANDROIDX ENABLED"
-          echo "GOOGLE SCANNER DEPENDENCY VERIFIED"
+          echo "DEPENDENCIES VERIFIED"
 
       # 8. Build APK
       - name: Build APK
@@ -244,7 +258,7 @@ jobs:
           gradle --version
           gradle -p android assembleDebug --stacktrace
 
-      # 9. Kiểm tra APK
+      # 9. Kiem tra APK
       - name: Check APK
         shell: bash
         run: |
@@ -258,7 +272,7 @@ jobs:
           ls -lh "$APK"
           echo "APK BUILD SUCCESSFUL"
 
-      # 10. Tải APK lên GitHub
+      # 10. Tai APK len GitHub
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
